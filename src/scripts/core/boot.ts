@@ -3,7 +3,6 @@ import { initHeader } from './header';
 import { expectGl, startLoader } from './loader';
 import { playIntro, watchReveals } from './reveal';
 import { initSmoothScroll } from './smooth';
-import { initSound } from './sound';
 import { splitHeadings } from './split';
 import { arrive, initTransitions } from './transition';
 
@@ -22,7 +21,6 @@ export function boot(options: BootOptions = {}): void {
   initHeader();
   initCursor();
   initMagnets();
-  initSound();
   startLoader(() => {
     arrive();
     setTimeout(playIntro, document.documentElement.classList.contains('tx-in') ? 300 : 450);

@@ -784,76 +784,6 @@ html.menu-open .nav .btn.small {
   --fg: var(--ink);
 }
 
-.sound {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  height: 40px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font: 500 12px/1 var(--mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.8;
-  transition:
-    opacity 0.2s,
-    background 0.2s;
-}
-
-.sound:hover {
-  opacity: 1;
-  background: rgba(21, 19, 15, 0.06);
-}
-
-.nav.dark .sound:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.sound .bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 14px;
-}
-
-.sound .bars i {
-  width: 2px;
-  height: 3px;
-  border-radius: 1px;
-  background: currentColor;
-  transition: height 0.3s;
-}
-
-.sound[aria-pressed='true'] .bars i {
-  animation: eq 1s ease-in-out infinite alternate;
-}
-
-.sound[aria-pressed='true'] .bars i:nth-child(2) {
-  animation-delay: -0.4s;
-}
-
-.sound[aria-pressed='true'] .bars i:nth-child(3) {
-  animation-delay: -0.7s;
-}
-
-.sound[aria-pressed='true'] .bars i:nth-child(4) {
-  animation-delay: -0.2s;
-}
-
-@keyframes eq {
-  from {
-    height: 3px;
-  }
-
-  to {
-    height: 14px;
-  }
-}
-
 .menu-toggle {
   display: none;
   position: relative;
@@ -928,16 +858,6 @@ html.menu-open .nav::before {
 
   .menu-toggle {
     display: inline-block;
-  }
-}
-
-@media (max-width: 760px) {
-  .sound .sound-txt {
-    display: none;
-  }
-
-  .sound {
-    padding: 0 10px;
   }
 }
 

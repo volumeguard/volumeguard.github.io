@@ -3,9 +3,8 @@ import '../../styles/home.css';
 import { boot } from '../core/boot';
 import { $, $$, clamp, isWide, reducedMotion, root } from '../core/dom';
 import { onScroll } from '../core/smooth';
-import { setLevelSource } from '../core/sound';
 import { TARGET, appliedGain, envelope } from '../model/signal';
-import { CHAPTERS, RAIL, progressAt, type Anchor } from '../model/story';
+import { RAIL, progressAt, type Anchor } from '../model/story';
 import { story } from '../three/road-state';
 
 const NIGHT_FROM = 0.7;
@@ -125,9 +124,6 @@ addEventListener('resize', remeasure);
 addEventListener('load', remeasure);
 remeasure();
 setInterval(updatePeaks, 150);
-
-// Sound demo follows the story: raw until the orb has levelled the road.
-setLevelSource(() => clamp((story.p - CHAPTERS.how) / (CHAPTERS.song - CHAPTERS.how), 0, 1));
 
 // ---------- Popup state cycle (control room) ----------
 const cycle = $('[data-cycle]');

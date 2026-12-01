@@ -37,7 +37,6 @@ npm run dev      # http://localhost:8000, rebuilds and reloads on change
 - **Motion system** (`src/scripts/core/`): loader curtain, split-text headings, scroll reveals, Lenis smooth scrolling (mouse only), custom cursor, magnetic buttons, header behaviour and menu, and the target-ring page transition. Reduced motion turns all of it off and shows still frames.
 - **3D** (`src/scripts/three/`): `stage.ts` owns the renderer, loop (`setAnimationLoop` + `Timer`), adaptive pixel ratio, pause when hidden or covered, and disposal. Scenes are instanced and allocation-free per frame. Without WebGL the page shows a poster image.
 - **Model** (`src/scripts/model/`): the leveller maths (`signal.ts`) and the story mapping (`story.ts`) are pure and unit tested (`tests/`).
-- **Sound demo** (`src/scripts/audio/demo.ts`): optional, never autoplays, synthesised with Web Audio on the device and levelled by the same maths.
 
 ## Privacy and security
 
