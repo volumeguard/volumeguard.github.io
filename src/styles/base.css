@@ -497,8 +497,9 @@ a:hover > .roll::after,
   visibility: hidden;
 }
 
-.tx-in .loader {
-  display: none;
+.tx-in .loader,
+.docs .loader {
+  display: none; /* docs pages never show the curtain, not even before the script runs */
 }
 
 .loader-in {

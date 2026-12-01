@@ -1,28 +1,38 @@
 import {
   BoxGeometry,
+  CanvasTexture,
   CapsuleGeometry,
   CircleGeometry,
+  Color,
   CylinderGeometry,
   DodecahedronGeometry,
   DoubleSide,
   ExtrudeGeometry,
   Group,
   InstancedMesh,
+  LatheGeometry,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   PointLight,
+  RepeatWrapping,
   RingGeometry,
   Shape,
+  SRGBColorSpace,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
   Vector3,
   type BufferAttribute,
   type Material,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { createParticles, glowTexture, puffTexture } from './particles';
+import { billowTexture, createParticles, glowTexture, puffTexture } from './particles';
 import { seeded } from './random';
+
+/** Explosions per second in The Blast; the bars use the same rate to stay in step with the picture. */
+export const BLAST_RATE = 0.3;
 
 /** A set dressing for one turntable plate. `raw` is 1 before levelling, 0 after. */
 export interface SceneSet {
@@ -61,8 +71,6 @@ interface FigureStyle {
   sequins?: boolean;
   shades?: boolean;
   shoes?: number;
-  /** Bomb suit: bulky padding and a helmet with a visor. */
-  suit?: boolean;
 }
 
 interface Figure {
@@ -92,30 +100,18 @@ function createFigure(style: FigureStyle, shadows: boolean): Figure {
   const body = new Group();
   body.position.y = HIP;
   group.add(body);
-  const bulk = style.suit ? 1.5 : 1;
   const skin = mat(style.skin ?? 0xc68a64, 0.55);
-  const top = mat(style.top, style.suit ? 0.9 : 0.6);
+  const top = mat(style.top, 0.6);
   const bottom = mat(style.bottom, 0.75);
 
-  const torso = capsule(0.12 * bulk, 0.22, top, 0.27);
+  const torso = capsule(0.12, 0.22, top, 0.27);
   torso.scale.set(1.18, 1, 0.78);
-  const pelvis = capsule(0.1 * bulk, 0.08, bottom, 0.05);
+  const pelvis = capsule(0.1, 0.08, bottom, 0.05);
   pelvis.rotation.z = Math.PI / 2;
   pelvis.scale.set(1, 1, 0.8);
   body.add(torso, pelvis);
 
-  if (style.suit) {
-    const helmet = new Mesh(new SphereGeometry(0.19, 20, 14), top);
-    helmet.position.y = 0.66;
-    const visor = new Mesh(new SphereGeometry(0.15, 18, 10, -0.9, 1.8, 0.9, 0.9), mat(0x111317, 0.08, 0.4));
-    visor.position.set(0, 0.66, 0.06);
-    const collar = new Mesh(new TorusGeometry(0.17, 0.08, 8, 20), top);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.48;
-    const plate = new Mesh(new RoundedBoxGeometry(0.3, 0.3, 0.08, 2, 0.03), mat(0x4a4830, 0.85));
-    plate.position.set(0, 0.25, 0.14);
-    body.add(helmet, visor, collar, plate);
-  } else {
+  {
     const neck = new Mesh(new CylinderGeometry(0.035, 0.04, 0.09, 8), skin);
     neck.position.y = 0.48;
     const head = new Mesh(new SphereGeometry(0.095, 18, 14), skin);
@@ -143,15 +139,15 @@ function createFigure(style: FigureStyle, shadows: boolean): Figure {
   }
 
   const sleeve = top;
-  const hand = new SphereGeometry(0.038 * bulk, 10, 8);
+  const hand = new SphereGeometry(0.038, 10, 8);
   const arm = (side: number): [Group, Group] => {
     const upper = new Group();
-    upper.position.set(side * 0.165 * bulk, 0.42, 0);
-    upper.add(capsule(0.042 * bulk, 0.15, sleeve, -0.1));
+    upper.position.set(side * 0.165, 0.42, 0);
+    upper.add(capsule(0.042, 0.15, sleeve, -0.1));
     const fore = new Group();
     fore.position.y = -0.2;
-    fore.add(capsule(0.036 * bulk, 0.14, style.suit ? top : sleeve, -0.09));
-    const palm = new Mesh(hand, style.suit ? mat(0x3d3b28, 0.9) : skin);
+    fore.add(capsule(0.036, 0.14, sleeve, -0.09));
+    const palm = new Mesh(hand, skin);
     palm.position.y = -0.2;
     fore.add(palm);
     upper.add(fore);
@@ -161,14 +157,14 @@ function createFigure(style: FigureStyle, shadows: boolean): Figure {
   const [armL, foreL] = arm(-1);
   const [armR, foreR] = arm(1);
 
-  const shoe = new RoundedBoxGeometry(0.09 * bulk, 0.06, 0.16, 2, 0.02);
+  const shoe = new RoundedBoxGeometry(0.09, 0.06, 0.16, 2, 0.02);
   const leg = (side: number): [Group, Group] => {
     const thigh = new Group();
-    thigh.position.set(side * 0.075 * bulk, HIP, 0);
-    thigh.add(capsule(0.058 * bulk, 0.14, bottom, -0.12));
+    thigh.position.set(side * 0.075, HIP, 0);
+    thigh.add(capsule(0.058, 0.14, bottom, -0.12));
     const shin = new Group();
     shin.position.y = -0.24;
-    shin.add(capsule(0.048 * bulk, 0.14, bottom, -0.11));
+    shin.add(capsule(0.048, 0.14, bottom, -0.11));
     const foot = new Mesh(shoe, mat(style.shoes ?? 0x1d1b19, 0.5));
     foot.position.set(0, -0.25, 0.03);
     shin.add(foot);
@@ -337,6 +333,222 @@ export function buildSong(plate: Group, shadows: boolean): SceneSet {
   };
 }
 
+// ---------- The EOD bomb suit: olive quilted padding, black plates, a flared collar and a visored helmet ----------
+
+let fabricMaterial: MeshStandardMaterial | undefined;
+
+/** Olive padded fabric: puffy quilted bands with stitched seams, a ripstop speckle and a little dirt. */
+function suitFabric(): MeshStandardMaterial {
+  if (fabricMaterial) return fabricMaterial;
+  const s = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = s;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.fillStyle = '#464f2f';
+    g.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 128) {
+      const band = g.createLinearGradient(0, y, 0, y + 128); // each quilted band is lit in the middle, dark at the seams
+      band.addColorStop(0, 'rgba(0,0,0,0.5)');
+      band.addColorStop(0.16, 'rgba(0,0,0,0)');
+      band.addColorStop(0.55, 'rgba(255,255,225,0.16)');
+      band.addColorStop(0.9, 'rgba(0,0,0,0.06)');
+      band.addColorStop(1, 'rgba(0,0,0,0.5)');
+      g.fillStyle = band;
+      g.fillRect(0, y, s, 128);
+    }
+    g.strokeStyle = 'rgba(18,20,8,0.75)';
+    g.lineWidth = 2;
+    g.setLineDash([7, 4]);
+    for (let y = 0; y < s; y += 128) {
+      g.beginPath();
+      g.moveTo(0, y + 1);
+      g.lineTo(s, y + 1);
+      g.stroke();
+    }
+    g.setLineDash([]);
+    const random = seeded(9);
+    for (let i = 0; i < 5200; i++) {
+      g.fillStyle = random() > 0.5 ? `rgba(0,0,0,${0.05 + random() * 0.08})` : `rgba(255,255,235,${0.04 + random() * 0.07})`;
+      g.fillRect(random() * s, random() * s, 1 + random() * 2, 1);
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = random() * s;
+      const y = random() * s;
+      const smudge = g.createRadialGradient(x, y, 0, x, y, 20 + random() * 30);
+      smudge.addColorStop(0, 'rgba(96,78,50,0.22)');
+      smudge.addColorStop(1, 'rgba(96,78,50,0)');
+      g.fillStyle = smudge;
+      g.fillRect(0, 0, s, s);
+    }
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.anisotropy = 4;
+  fabricMaterial = new MeshStandardMaterial({ color: 0xa0a0a0, map, bumpMap: map, bumpScale: 1, roughness: 0.93 });
+  return fabricMaterial;
+}
+
+/** About 1.4 units tall, origin at the feet, facing +z. Limbs are pivots, like `createFigure`. */
+function createBombSuit(shadows: boolean): Figure {
+  const group = new Group();
+  const body = new Group();
+  body.position.y = HIP;
+  group.add(body);
+  const fabric = suitFabric();
+  const padding = mat(0x2f3523, 0.92);
+  const black = mat(0x15171b, 0.55, 0.15);
+  const glove = mat(0xa8935f, 0.85);
+  const boot = mat(0x6c7175, 0.8);
+  const navy = new MeshStandardMaterial({ color: 0x141a2c, roughness: 0.22, metalness: 0.35, side: DoubleSide });
+  const glass = new MeshStandardMaterial({ color: 0x1a2744, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.42 });
+  const band = new TorusGeometry(1, 0.14, 6, 20); // a quilting ring, scaled to each limb
+  const put = <T extends Object3D>(object: T, x: number, y: number, z: number): T => {
+    object.position.set(x, y, z);
+    return object;
+  };
+
+  const rings = (parent: Group, radius: number, ys: readonly number[]): void => {
+    for (const y of ys) {
+      const ring = new Mesh(band, padding);
+      ring.rotation.x = Math.PI / 2;
+      ring.scale.setScalar(radius);
+      ring.position.y = y;
+      parent.add(ring);
+    }
+  };
+
+  // Torso, belt and the black front and back plates with their pouches.
+  const rounded = (w: number, h: number, d: number, material: Material, r = 0.04): Mesh => new Mesh(new RoundedBoxGeometry(w, h, d, 3, r), material);
+  const torso = rounded(0.4, 0.44, 0.27, fabric, 0.07);
+  torso.position.y = 0.27;
+  const pelvis = rounded(0.38, 0.16, 0.26, fabric, 0.06);
+  pelvis.position.y = 0.02;
+  const belt = rounded(0.42, 0.05, 0.29, padding, 0.02);
+  belt.position.y = 0.1;
+  const flap = rounded(0.2, 0.22, 0.04, fabric, 0.02);
+  flap.position.set(0, -0.05, 0.14);
+  flap.rotation.x = 0.1;
+  const chest = rounded(0.3, 0.27, 0.05, black, 0.03);
+  chest.position.set(0, 0.32, 0.16);
+  const backPlate = rounded(0.3, 0.3, 0.05, black, 0.03);
+  backPlate.position.set(0, 0.31, -0.16);
+  body.add(torso, pelvis, belt, flap, chest, backPlate);
+  for (const x of [-0.09, 0, 0.09]) {
+    const pouch = rounded(0.08, 0.07, 0.04, padding, 0.015);
+    pouch.position.set(x, 0.24, 0.2);
+    body.add(pouch);
+  }
+  for (const x of [-0.12, 0.12]) {
+    const strap = rounded(0.03, 0.3, 0.02, padding, 0.01);
+    strap.position.set(x, 0.42, 0.14);
+    strap.rotation.z = x > 0 ? -0.2 : 0.2;
+    body.add(strap);
+  }
+
+  // Shoulders and the big flared collar that stands round the helmet.
+  for (const side of [-1, 1]) {
+    const shoulder = new Mesh(new SphereGeometry(0.115, 20, 14), fabric);
+    shoulder.scale.set(1, 0.9, 1);
+    shoulder.position.set(side * 0.235, 0.44, 0);
+    body.add(shoulder);
+  }
+  const collar = new Mesh(
+    new LatheGeometry([new Vector2(0.15, 0), new Vector2(0.19, 0.05), new Vector2(0.26, 0.15), new Vector2(0.3, 0.2)], 36),
+    new MeshStandardMaterial({ color: 0xa0a0a0, map: fabric.map, bumpMap: fabric.bumpMap, bumpScale: 1, roughness: 0.93, side: DoubleSide }),
+  );
+  collar.position.set(0, 0.47, 0.02);
+  collar.rotation.x = -0.14;
+  collar.scale.z = 1.12;
+  const collarRim = new Mesh(new TorusGeometry(0.3, 0.022, 8, 40), padding);
+  collarRim.rotation.x = Math.PI / 2;
+  collarRim.position.y = 0.2;
+  collar.add(collarRim);
+  body.add(collar);
+
+  // Helmet: a glossy navy shell with an open window, smoky glass over a face, and goggles on top.
+  const helmet = new Group();
+  helmet.position.set(0, 0.66, 0.0);
+  helmet.scale.set(1, 1.05, 1.08);
+  const R = 0.17;
+  helmet.add(
+    new Mesh(new SphereGeometry(R, 40, 28, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7), navy),
+    new Mesh(new SphereGeometry(R, 40, 12, 0, Math.PI * 2, 0, 0.95), navy),
+    new Mesh(new SphereGeometry(R, 40, 12, 0, Math.PI * 2, 2.2, Math.PI - 2.2), navy),
+    new Mesh(new SphereGeometry(R * 1.01, 28, 16, Math.PI / 2 - 0.85, 1.7, 0.95, 1.25), glass),
+  );
+  const face = new Mesh(new SphereGeometry(0.082, 20, 14), mat(0xd2a07c, 0.55));
+  face.scale.set(0.95, 1.12, 0.9);
+  face.position.set(0, -0.005, 0.045);
+  const brow = rounded(0.15, 0.025, 0.05, black, 0.01);
+  brow.position.set(0, 0.035, 0.1);
+  helmet.add(face, brow);
+  for (const side of [-1, 1]) {
+    const lens = new Mesh(new CylinderGeometry(0.043, 0.043, 0.045, 20), mat(0x0c0d10, 0.15, 0.6));
+    lens.position.set(side * 0.058, 0.158, 0.085);
+    lens.rotation.x = 0.95;
+    const ear = new Mesh(new CylinderGeometry(0.05, 0.05, 0.04, 16), black);
+    ear.rotation.z = Math.PI / 2;
+    ear.position.set(side * 0.172, 0, 0);
+    helmet.add(lens, ear);
+  }
+  const strap = rounded(0.17, 0.028, 0.055, black, 0.01);
+  strap.position.set(0, 0.16, 0.085);
+  strap.rotation.x = 0.95;
+  helmet.add(strap);
+  body.add(helmet);
+
+  // Arms: thick quilted sleeves with ringed padding and tan gloves.
+  const arm = (side: number): [Group, Group] => {
+    const upper = new Group();
+    upper.position.set(side * 0.235, 0.43, 0);
+    upper.add(put(new Mesh(new CapsuleGeometry(0.08, 0.14, 4, 12), fabric), 0, -0.12, 0));
+    rings(upper, 0.083, [-0.2]);
+    const fore = new Group();
+    fore.position.y = -0.27;
+    fore.add(put(new Mesh(new CapsuleGeometry(0.07, 0.12, 4, 12), fabric), 0, -0.1, 0));
+    rings(fore, 0.073, [-0.18]);
+    const hand = rounded(0.1, 0.1, 0.085, glove, 0.035);
+    hand.position.y = -0.24;
+    const thumb = new Mesh(new CapsuleGeometry(0.02, 0.04, 3, 8), glove);
+    thumb.position.set(-side * 0.05, -0.22, 0.03);
+    fore.add(hand, thumb);
+    upper.add(fore);
+    body.add(upper);
+    return [upper, fore];
+  };
+  const [armL, foreL] = arm(-1);
+  const [armR, foreR] = arm(1);
+
+  // Legs: padded trousers with dark knee guards and grey overshoes.
+  const leg = (side: number): [Group, Group] => {
+    const thigh = new Group();
+    thigh.position.set(side * 0.1, HIP, 0);
+    thigh.add(put(new Mesh(new CapsuleGeometry(0.105, 0.1, 4, 12), fabric), 0, -0.14, 0));
+    rings(thigh, 0.108, [-0.24]);
+    const shin = new Group();
+    shin.position.y = -0.27;
+    shin.add(put(new Mesh(new CapsuleGeometry(0.09, 0.08, 4, 12), fabric), 0, -0.1, 0));
+    rings(shin, 0.093, [-0.16]);
+    const knee = rounded(0.17, 0.15, 0.09, padding, 0.04);
+    knee.position.set(0, 0.0, 0.085);
+    const shoe = rounded(0.15, 0.1, 0.27, boot, 0.04);
+    shoe.position.set(0, -0.21, 0.045);
+    const sole = rounded(0.16, 0.03, 0.28, black, 0.012);
+    sole.position.set(0, -0.245, 0.045);
+    shin.add(knee, shoe, sole);
+    thigh.add(shin);
+    group.add(thigh);
+    return [thigh, shin];
+  };
+  const [legL, shinL] = leg(-1);
+  const [legR, shinR] = leg(1);
+
+  castAll(group, shadows);
+  return { group, body, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
+}
+
 // ---------- The Blast: a bomb-suit soldier runs from a street explosion ----------
 
 export function buildBlast(plate: Group, shadows: boolean): SceneSet {
@@ -446,150 +658,187 @@ export function buildBlast(plate: Group, shadows: boolean): SceneSet {
     plate.add(armMesh, head);
   }
 
-  // ----- The explosion -----
-  const BLAST_SIZE = 1.6; // scales every jet, puff, flame and debris arc
-  const origin = new Vector3(-0.15, 0.2, -0.6);
-  const puff = puffTexture(5);
+  // ----- The explosion: a fast burst of dust fingers, then a slow billow -----
+  const BLAST_SIZE = 1.15; // scales every plume, puff, flame and debris arc
+  const origin = new Vector3(-0.3, 0.2, -0.55);
+  const billowA = billowTexture(5);
+  const billowB = billowTexture(17);
   const fireMap = glowTexture();
+  const tone = (dark: number, light: number, k: number): Color => new Color(dark).lerp(new Color(light), Math.min(1, Math.max(0, k)));
 
-  // Dust jets: long streaks thrown outwards in a fan, like the plumes of a roadside blast.
-  const JETS = 18;
-  const PER_JET = 9;
-  const jets = createParticles(JETS * PER_JET, puff, { shade: 0.45 });
+  // Plumes: tall fingers of dust thrown up and out in a fan, each a chain of lit puffs, dark at the root.
+  const JETS = 26;
+  const PER_JET = 16;
+  const plumes = createParticles(JETS * PER_JET, billowA, { shade: 0.15 });
   const jetDir = new Float32Array(JETS * 4);
   for (let j = 0; j < JETS; j++) {
-    const fan = (j / (JETS - 1) - 0.5) * 2.7 + (random() - 0.5) * 0.2; // radians from vertical
-    const dir = new Vector3(Math.sin(fan), Math.cos(fan) * 1.1, (random() - 0.5) * 0.7).normalize();
-    jetDir.set([dir.x, dir.y, dir.z, 1.9 + random() * 1.4], j * 4);
-    for (let k = 0; k < PER_JET; k++) jets.tint(j * PER_JET + k, [0xd6cab4, 0xc4b9a4, 0xb2a792, 0xe2d8c4][(j + k) % 4] ?? 0xd6cab4);
+    const fan = ((j + random() * 0.6) / (JETS - 1) - 0.5) * 2.7; // radians from vertical
+    const dir = new Vector3(Math.sin(fan), Math.cos(fan), (random() - 0.75) * 0.8).normalize(); // mostly away from the camera
+    const reach = (1.1 + random() * 1.9) * (1.15 - (0.4 * Math.abs(fan)) / 1.35); // central fingers are the tallest
+    jetDir.set([dir.x, dir.y, dir.z, reach], j * 4);
+    for (let k = 0; k < PER_JET; k++) plumes.tint(j * PER_JET + k, tone(0xa59a82, 0xf6eedd, ((k + 1) / PER_JET) * 0.7 + random() * 0.3));
   }
-  // Dark, dense core that boils up from the crater.
-  const CORE = 30;
-  const core = createParticles(CORE, puff, { shade: 0.55 });
+  // The dense dark column boiling up from the crater.
+  const CORE = 44;
+  const core = createParticles(CORE, billowB, { shade: 0.2 });
   const coreSeed = new Float32Array(CORE * 4);
   for (let i = 0; i < CORE; i++) {
     const a = random() * Math.PI * 2;
-    const r = Math.sqrt(random()) * 0.5;
-    coreSeed.set([Math.cos(a) * r * 1.4, random() * 1.5, Math.sin(a) * r * 0.6, 0.45 + random() * 0.5], i * 4);
-    core.tint(i, [0xa1957f, 0xb3a790, 0x8e8371, 0xc2b69e][i % 4] ?? 0xa1957f);
+    const r = Math.sqrt(random()) * 0.55;
+    coreSeed.set([Math.cos(a) * r, random(), Math.sin(a) * r * 0.7, 0.55 + random() * 0.5], i * 4);
+    core.tint(i, tone(0xa89e88, 0xeee5d2, random()));
   }
   // Dust rolling out along the ground.
-  const DUST = 26;
-  const dust = createParticles(DUST, puff, { shade: 0.3 });
-  for (let i = 0; i < DUST; i++) dust.tint(i, i % 2 ? 0xcdbb9c : 0xbfae90);
-  // Fireball: additive glow, white-hot in the middle.
-  const FIRE = 22;
+  const GROUND = 36;
+  const rolling = createParticles(GROUND, billowB, { shade: 0.1 });
+  const rollSeed = new Float32Array(GROUND * 3);
+  for (let i = 0; i < GROUND; i++) {
+    rollSeed.set([(i / GROUND) * Math.PI * 2 + random() * 0.3, 0.75 + random() * 0.25, random()], i * 3);
+    rolling.tint(i, i % 2 ? 0xcfbfa3 : 0xbdae93);
+  }
+  // Fire: additive glow, white-hot in the middle, brief.
+  const FIRE = 24;
   const fire = createParticles(FIRE, fireMap, { additive: true, shade: 0 });
   const fireSeed = new Float32Array(FIRE * 4);
   for (let i = 0; i < FIRE; i++) {
     const a = random() * Math.PI * 2;
-    const r = Math.sqrt(random()) * 0.45;
-    fireSeed.set([Math.cos(a) * r, 0.3 + random() * 0.8, Math.sin(a) * r * 0.5, 0.25 + random() * 0.5], i * 4);
+    const r = Math.sqrt(random()) * 0.4;
+    fireSeed.set([Math.cos(a) * r, 0.1 + random() * 1.2, Math.sin(a) * r * 0.5, 0.3 + random() * 0.6], i * 4);
     fire.tint(i, [0xff7a1f, 0xffb43a, 0xffe08a, 0xfff4d6][i % 4] ?? 0xff7a1f);
   }
-  plate.add(dust.mesh, jets.mesh, core.mesh, fire.mesh);
+  plate.add(rolling.mesh, plumes.mesh, core.mesh, fire.mesh);
 
-  const flash = new PointLight(0xffa24a, 0, 13, 2);
-  flash.position.set(origin.x, 0.9, origin.z);
+  // Scorched crater and the shockwave ring that races out of it.
+  const scorch = new Mesh(new CircleGeometry(1.2, 40), new MeshBasicMaterial({ color: 0x4a3f2e, transparent: true, opacity: 0.35, depthWrite: false }));
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.set(origin.x, 0.192, origin.z);
+  const shock = new Mesh(new RingGeometry(0.92, 1, 72), new MeshBasicMaterial({ color: 0xf1e6d0, transparent: true, opacity: 0, depthWrite: false }));
+  shock.rotation.x = -Math.PI / 2;
+  shock.position.set(origin.x, 0.23, origin.z);
+  plate.add(scorch, shock);
+
+  const flash = new PointLight(0xffa24a, 0, 14, 2);
+  flash.position.set(origin.x, 1, origin.z);
   plate.add(flash);
 
-  const DEBRIS = 44;
-  const debris = new InstancedMesh(new DodecahedronGeometry(1, 0), mat(0x3d382f, 0.9), DEBRIS);
+  // Debris: dirt, stones and splinters thrown up and out, landing on the street.
+  const DEBRIS = 110;
+  const debris = new InstancedMesh(new DodecahedronGeometry(1, 0), mat(0xffffff, 0.9), DEBRIS);
   const flight = new Float32Array(DEBRIS * 4);
+  const chunkColors = [0x34402a, 0x4a3b2c, 0x1d1c1a, 0x6a5d48];
   for (let i = 0; i < DEBRIS; i++) {
     const a = random() * Math.PI * 2;
-    const speed = 0.8 + random() * 2;
-    flight.set([Math.cos(a) * speed, 1.6 + random() * 2.6, Math.sin(a) * speed * 0.6, random()], i * 4);
+    const speed = 0.5 + random() * 1.4;
+    flight.set([Math.cos(a) * speed, 2 + random() * 3.2, Math.sin(a) * speed * 0.7, random()], i * 4);
+    debris.setColorAt(i, new Color(chunkColors[i % chunkColors.length] ?? 0x34402a));
   }
+  debris.frustumCulled = false;
   debris.castShadow = shadows;
   plate.add(debris);
 
   // The soldier in the bomb suit, running towards us.
-  const soldier = createFigure({ top: 0x5e5b3d, bottom: 0x56533a, suit: true, shoes: 0x2b2a22 }, shadows);
-  soldier.group.position.set(0.4, 0.18, 0.95);
-  soldier.group.scale.setScalar(1.05);
-  soldier.body.rotation.x = 0.2; // leaning into the run
+  const soldier = createBombSuit(shadows);
+  soldier.group.position.set(0.55, 0.18, 1.15);
+  soldier.group.scale.setScalar(0.92);
+  soldier.body.rotation.x = 0.16; // leaning into the run
   plate.add(soldier.group);
 
   return {
     update(time, raw) {
-      const p = (time * 0.45) % 1; // one blast per cycle, in step with the bars
-      const e = 1 - (1 - Math.min(1, p * 1.3)) ** 3; // fast burst, then slows
-      const fade = 1 - smooth(0.72, 1, p);
+      const p = (time * BLAST_RATE) % 1; // one blast per cycle, in step with the bars
+      const e = 1 - (1 - Math.min(1, p * 4)) ** 3; // fast burst, then it settles
+      const rise = smooth(0, 1, p); // the slow billow
+      const fade = 1 - smooth(0.62, 1, p);
       const loud = (0.55 + 0.45 * raw) * BLAST_SIZE;
 
       for (let j = 0; j < JETS; j++) {
-        const len = at(jetDir, j * 4 + 3) * loud;
+        const dx = at(jetDir, j * 4);
+        const dy = at(jetDir, j * 4 + 1);
+        const dz = at(jetDir, j * 4 + 2);
+        const reach = at(jetDir, j * 4 + 3) * loud;
         for (let k = 0; k < PER_JET; k++) {
           const f = (k + 1) / PER_JET;
-          const d = len * f * e;
-          jets.set(
+          const d = reach * f * e;
+          const sway = Math.sin(f * 6 + j) * 0.05 * f * e;
+          plumes.set(
             j * PER_JET + k,
-            origin.x + at(jetDir, j * 4) * d,
-            origin.y + at(jetDir, j * 4 + 1) * d + p * 0.25 * f,
-            origin.z + at(jetDir, j * 4 + 2) * d,
-            (0.24 + 0.7 * f) * (0.55 + 0.6 * e) * loud,
-            (1 - f * 0.3) * fade,
+            origin.x + dx * d + sway,
+            origin.y + dy * d - (1 - dy) * 0.5 * f * f * rise + rise * 0.3 * f,
+            origin.z + dz * d,
+            (0.7 - 0.36 * f) * (0.5 + 0.55 * e + 0.5 * rise) * loud,
+            (0.9 - 0.3 * f) * fade * Math.min(1, e * 6),
           );
         }
       }
-      jets.commit();
+      plumes.commit();
       for (let i = 0; i < CORE; i++) {
         const k = i * 4;
-        const grow = 0.45 + 0.75 * e;
         core.set(
           i,
-          origin.x + at(coreSeed, k) * grow,
-          origin.y + 0.15 + at(coreSeed, k + 1) * grow * loud + p * 0.35,
-          origin.z + at(coreSeed, k + 2) * grow,
-          at(coreSeed, k + 3) * (0.55 + 0.75 * e) * loud,
-          0.92 * fade,
+          origin.x + at(coreSeed, k) * (0.5 + 0.8 * e),
+          origin.y + 0.15 + at(coreSeed, k + 1) * (0.35 + 0.9 * rise + 0.3 * e) * loud + rise * 0.5,
+          origin.z + at(coreSeed, k + 2) * (0.5 + 0.8 * e),
+          at(coreSeed, k + 3) * (0.5 + 0.6 * e) * loud,
+          0.7 * fade * Math.min(1, e * 6),
         );
       }
       core.commit();
-      for (let i = 0; i < DUST; i++) {
-        const a = (i / DUST) * Math.PI * 2;
-        const r = Math.min(2.3, 0.25 + 2 * e * loud); // the dust stays on the plate
-        dust.set(i, origin.x + Math.cos(a) * r, 0.28 + e * 0.12, origin.z + Math.sin(a) * r * 0.75, (0.3 + 0.45 * e) * loud, 0.6 * fade);
+      for (let i = 0; i < GROUND; i++) {
+        const k = i * 3;
+        const a = at(rollSeed, k);
+        const r = Math.min(2.3, 0.2 + 2.1 * e * loud) * at(rollSeed, k + 1);
+        rolling.set(i, origin.x + Math.cos(a) * r, 0.27 + (0.1 + 0.2 * rise) * at(rollSeed, k + 2), origin.z + Math.sin(a) * r * (Math.sin(a) > 0 ? 0.3 : 0.75), (0.35 + 0.55 * e) * loud * 0.8, 0.6 * fade * (1 - rise * 0.4));
       }
-      dust.commit();
-      const burn = Math.max(0, 1 - p * 2.4);
+      rolling.commit();
+      const burn = Math.max(0, 1 - p * 5);
       for (let i = 0; i < FIRE; i++) {
         const k = i * 4;
-        const spread = 0.6 + e * 0.8;
+        const spread = 0.5 + e * 0.9;
         fire.set(
           i,
           origin.x + at(fireSeed, k) * spread,
-          origin.y + at(fireSeed, k + 1) * spread,
-          origin.z + at(fireSeed, k + 2) * spread + 0.25,
-          at(fireSeed, k + 3) * (0.6 + 0.8 * e) * loud,
-          burn * (0.45 + 0.55 * raw),
+          origin.y + at(fireSeed, k + 1) * spread * loud * 0.8,
+          origin.z + at(fireSeed, k + 2) * spread + 0.2,
+          at(fireSeed, k + 3) * (0.5 + e) * loud,
+          burn * (0.4 + 0.6 * raw),
         );
       }
       fire.commit();
-      flash.intensity = 80 * Math.max(0, 1 - p * 3) * (0.3 + 0.7 * raw);
+      flash.intensity = 160 * Math.max(0, 1 - p * 8) * (0.3 + 0.7 * raw);
+      scorch.scale.setScalar(0.2 + 0.8 * e);
+      (scorch.material as MeshBasicMaterial).opacity = 0.38 * (1 - smooth(0.85, 1, p));
+      shock.scale.setScalar(0.3 + 2.6 * e);
+      (shock.material as MeshBasicMaterial).opacity = (1 - e) ** 1.5 * 0.55 * (0.4 + 0.6 * raw);
 
       for (let i = 0; i < DEBRIS; i++) {
         const k = i * 4;
-        const t = (p + at(flight, k + 3) * 0.25) % 1;
-        h.position.set(origin.x + at(flight, k) * t * loud, Math.max(0.2, 0.6 + at(flight, k + 1) * t * loud - 3.6 * t * t), origin.z + at(flight, k + 2) * t);
-        h.rotation.set(t * 9 + i, t * 7, i);
-        h.scale.setScalar((0.015 + (i % 5) * 0.008) * (0.6 + raw * 0.5));
+        const t = Math.max(0, p - at(flight, k + 3) * 0.05) * 3;
+        const airborne = (2 * at(flight, k + 1)) / 3.4; // how long it stays in the air
+        const tx = Math.min(t, airborne);
+        h.position.set(
+          origin.x + at(flight, k) * tx * loud * 0.7,
+          Math.max(0.2, 0.4 + at(flight, k + 1) * t - 1.7 * t * t),
+          origin.z + at(flight, k + 2) * tx * loud * 0.7,
+        );
+        h.rotation.set(tx * 9 + i, tx * 7, i);
+        h.scale.setScalar((0.012 + (i % 6) * 0.008) * (0.6 + raw * 0.5) * (1 - smooth(0.7, 0.95, p)) * (p < 0.001 ? 0 : 1));
         h.updateMatrix();
         debris.setMatrixAt(i, h.matrix);
       }
       debris.instanceMatrix.needsUpdate = true;
 
-      const s = Math.sin(time * 8);
-      soldier.legL.rotation.x = -0.75 * s;
-      soldier.legR.rotation.x = 0.75 * s;
-      soldier.shinL.rotation.x = 0.25 + Math.max(0, -s) * 1.1;
-      soldier.shinR.rotation.x = 0.25 + Math.max(0, s) * 1.1;
-      soldier.armL.rotation.set(0.6 * s, 0, -0.45);
-      soldier.armR.rotation.set(-0.6 * s, 0, 0.45);
-      soldier.foreL.rotation.x = -0.9;
-      soldier.foreR.rotation.x = -0.9;
-      soldier.group.position.y = 0.18 + Math.abs(s) * 0.06;
+      // A heavy run in a padded suit: long strides, arms out for balance.
+      const s = Math.sin(time * 6.5);
+      soldier.legL.rotation.x = -0.7 * s;
+      soldier.legR.rotation.x = 0.7 * s;
+      soldier.shinL.rotation.x = 0.3 + Math.max(0, -s) * 1.0;
+      soldier.shinR.rotation.x = 0.3 + Math.max(0, s) * 1.0;
+      soldier.armL.rotation.set(0.5 * s, 0, -0.62);
+      soldier.armR.rotation.set(-0.5 * s, 0, 0.62);
+      soldier.foreL.rotation.x = -0.55;
+      soldier.foreR.rotation.x = -0.55;
+      soldier.group.position.y = 0.18 + Math.abs(s) * 0.05;
+      soldier.group.rotation.z = s * 0.03;
     },
   };
 }

@@ -19,7 +19,7 @@ interface Hit {
 const MAX_RESULTS = 8;
 const SNIPPET_RADIUS = 60;
 
-boot();
+boot({ loader: false });
 initSidebarToggle();
 initCopyButtons();
 initScrollSpy();

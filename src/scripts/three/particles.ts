@@ -144,6 +144,45 @@ export function puffTexture(seed = 3): Texture {
   return texture;
 }
 
+/**
+ * A billowing smoke puff with its lighting painted in: lumpy like cauliflower, bright on the upper left
+ * and dark underneath, so a pile of them reads as a solid, sunlit dust column.
+ */
+export function billowTexture(seed = 3): Texture {
+  const s = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = s;
+  const g = canvas.getContext('2d');
+  if (!g) return new CanvasTexture(canvas);
+  const random = seeded(seed);
+  const lumps = Array.from({ length: 46 }, () => {
+    const a = random() * Math.PI * 2;
+    const r = Math.sqrt(random()) * s * 0.27;
+    return { x: s / 2 + Math.cos(a) * r, y: s / 2 + Math.sin(a) * r, radius: s * (0.09 + random() * 0.16), tone: 0.78 + random() * 0.22 };
+  });
+  lumps.sort((a, b) => b.y - a.y); // lower lumps first, so the lit tops of upper ones overlap them
+  for (const { x, y, radius, tone } of lumps) {
+    const lump = g.createRadialGradient(x - radius * 0.35, y - radius * 0.42, radius * 0.05, x, y, radius);
+    const light = Math.round(255 * tone);
+    const dark = Math.round(light * 0.72);
+    const mid = Math.round((light + dark) / 2);
+    lump.addColorStop(0, `rgba(${light},${light},${light},0.95)`);
+    lump.addColorStop(0.5, `rgba(${mid},${mid},${mid},0.85)`);
+    lump.addColorStop(1, `rgba(${dark},${dark},${dark},0)`);
+    g.fillStyle = lump;
+    g.fillRect(0, 0, s, s);
+  }
+  g.globalCompositeOperation = 'destination-in';
+  const edge = g.createRadialGradient(s / 2, s / 2, s * 0.2, s / 2, s / 2, s / 2);
+  edge.addColorStop(0, 'rgba(0,0,0,1)');
+  edge.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, s, s);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 /** A plain soft glow for fire, sparks and lights. */
 export function glowTexture(): Texture {
   const s = 64;

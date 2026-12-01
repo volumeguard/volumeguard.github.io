@@ -19,7 +19,7 @@ import { finePointer, reducedMotion } from '../core/dom';
 import { TARGET, colorWeights, gainFor, smoothstep, softLimit, texture } from '../model/signal';
 import { sampleKeys } from '../model/story';
 import { COLORS, createOrb } from './orb';
-import { buildBlast, buildSong, buildWhisper } from './sets';
+import { BLAST_RATE, buildBlast, buildSong, buildWhisper } from './sets';
 import { createStage } from './stage';
 
 /** Shared with the page script: scroll position in chapters and each diorama's before/after blend. */
@@ -183,7 +183,7 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
     count: blastCount,
     place: arc(blastCount, 2.45, 1.2, 0.26),
     amplitude: (i, time, blend) => {
-      const pulse = Math.max(0, 1 - ((time * 0.45) % 1) * 3); // the explosion's sharp peak
+      const pulse = Math.max(0, 1 - ((time * BLAST_RATE) % 1) * 4); // the explosion's sharp peak, in step with the picture
       const raw = LOUDNESS.blast * texture(i * 1.7 + time * 2) + pulse * 1.2;
       const levelled = softLimit(raw * gainFor(LOUDNESS.blast) + pulse * 0.6, LIMITER_CEILING);
       return raw + (levelled - raw) * blend;

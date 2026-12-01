@@ -1,19 +1,9 @@
-import {
-  Color,
-  DirectionalLight,
-  Group,
-  HemisphereLight,
-  InstancedMesh,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  Object3D,
-} from 'three';
+import { Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { easeInOut, reducedMotion } from '../core/dom';
-import { LUFS_AT_DEFAULT, gainDb, percentToLufs, ratioToLufs } from '../model/levels';
-import { TARGET, colorWeights, envelope, texture, transient } from '../model/signal';
+import { percentToLufs } from '../model/levels';
 import { COLORS } from './orb';
+import { createPart, type Part } from './parts';
 import { createStage } from './stage';
 
 /** Shared with the page script. */
@@ -29,24 +19,11 @@ export interface BoardState {
 const BOARD_WIDTH = 8;
 const BOARD_DEPTH = 4.2;
 const SLAB_HEIGHT = 0.3;
-const ROWS = 2;
-const ROW_Z = 0.95;
-const FLOOR_LUFS = -40; // bars start at this loudness
-const LUFS_RANGE = 26; // loudness span of one bar-scale unit
-const BAR_SCALE = 1.4;
-const MIN_BAR = 0.03;
-const WAVE_SPEED = 0.9;
-const WAVE_STEP = 0.5; // envelope units between neighbouring bars
-const CRACK_HEIGHT = 1.6; // extra amplitude of the sudden peak
-const LIMIT_HEADROOM_DB = 6; // limiter ceiling above the target
-const LIMIT_KNEE_DB = 3;
-const COMPAT_DELAY = 0.6; // envelope units the compatibility path lags behind
 const FLIP_MS = 900;
-const LEAN = 0.12; // radians of tilt towards the pointer
+const LEAN = 0.12; // radians of horizontal turn towards the pointer
 const DAMPING = 5;
-const TILT_X = 0.42;
+const TILT_X = 0.42; // fixed viewing angle
 const TILT_Y = -0.3;
-const INTRO_DROP = 2.4; // the board sits lower on the hero and closing screens, under the copy
 
 /** Scene background per part group, matched to the page's gradients. */
 const BACKDROPS: Record<string, string> = {
@@ -69,13 +46,8 @@ const GROUP_OF: Record<string, string> = {
   end: 'calm',
 };
 
-const lufsToHeight = (lufs: number): number => Math.max(MIN_BAR, ((lufs - FLOOR_LUFS) / LUFS_RANGE) * BAR_SCALE);
-
-/** Soft limiter in dB: transparent below the knee, never above the ceiling. */
-function limit(lufs: number, ceiling: number): number {
-  const knee = ceiling - LIMIT_KNEE_DB;
-  return lufs <= knee ? lufs : ceiling - LIMIT_KNEE_DB * Math.exp(-(lufs - knee) / LIMIT_KNEE_DB);
-}
+/** The hero and closing screens show all nine parts at once. */
+const objectFor = (part: string): string => (part === 'intro' || part === 'end' ? 'tray' : part);
 
 export function startBoard(canvas: HTMLCanvasElement, state: BoardState): void {
   const stage = createStage(canvas, { fov: 34, smallFov: 48, background: BACKDROPS.calm ?? '#2c2672' });
@@ -94,7 +66,7 @@ export function startBoard(canvas: HTMLCanvasElement, state: BoardState): void {
 
   const rig = new Group(); // placement on the page
   const lean = new Group(); // follows the pointer
-  const board = new Group(); // flips between parts
+  const board = new Group(); // spins horizontally between parts
   rig.add(lean);
   lean.add(board);
   lean.rotation.set(TILT_X, TILT_Y, 0);
@@ -104,57 +76,42 @@ export function startBoard(canvas: HTMLCanvasElement, state: BoardState): void {
   slab.receiveShadow = !small;
   slab.castShadow = !small;
   board.add(slab);
-  const surface = SLAB_HEIGHT / 2;
+  const stand = new Group();
+  stand.position.y = SLAB_HEIGHT / 2;
+  board.add(stand);
 
-  const cols = small ? 20 : 28;
-  const count = cols * ROWS;
-  const pitch = (BOARD_WIDTH - 0.8) / cols;
-  const bars = new InstancedMesh(new RoundedBoxGeometry(pitch * 0.7, 1, 0.5, 2, 0.05), new MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }), count);
-  bars.castShadow = !small;
-  board.add(bars);
+  // Each part's object is built the first time it is needed.
+  const objects = new Map<string, Part>();
+  let current: Part | undefined;
+  let shownKey = '';
+  const show = (key: string): void => {
+    let next = objects.get(key);
+    if (!next) {
+      next = createPart(key, small);
+      objects.set(key, next);
+      stand.add(next.group);
+    }
+    if (current) current.group.visible = false;
+    next.group.visible = true;
+    current = next;
+    shownKey = key;
+  };
+  show(objectFor(state.part));
 
-  const lineGeometry = new RoundedBoxGeometry(BOARD_WIDTH - 0.4, 0.04, 0.04, 1, 0.02);
-  const targetMaterial = new MeshBasicMaterial({ color: COLORS.teal, transparent: true, opacity: 0.9 });
-  const ceilingMaterial = new MeshBasicMaterial({ color: COLORS.amber, transparent: true, opacity: 0 });
-  const targetLines = [-1, 1].map((side) => {
-    const line = new Mesh(lineGeometry, targetMaterial);
-    line.position.z = side * (ROW_Z + 0.3);
-    board.add(line);
-    return line;
-  });
-  const ceilingLines = [-1, 1].map((side) => {
-    const line = new Mesh(lineGeometry, ceilingMaterial);
-    line.position.z = side * (ROW_Z + 0.3);
-    board.add(line);
-    return line;
-  });
-
-  const helper = new Object3D();
-  const amber = new Color(COLORS.amber);
-  const teal = new Color(COLORS.teal);
-  const violet = new Color(COLORS.violet);
-  const grey = new Color(0x8a8fa8);
-  const barColor = new Color();
-
-  // ---------- Pointer lean ----------
+  // ---------- Pointer lean (horizontal only) ----------
   let pointerX = 0;
-  let pointerY = 0;
   if (!reducedMotion) {
     addEventListener(
       'pointermove',
       (event) => {
         pointerX = event.clientX / innerWidth - 0.5;
-        pointerY = event.clientY / innerHeight - 0.5;
       },
       { passive: true },
     );
   }
 
-  // ---------- Flip on part change ----------
-  let shownPart = state.part;
   let flipStart = -Infinity;
-  let clock = 0; // waveform time; stands still while paused
-
+  let clock = 0;
   let wide = innerWidth > 900;
   stage.onResize((width) => {
     wide = width > 900;
@@ -164,68 +121,25 @@ export function startBoard(canvas: HTMLCanvasElement, state: BoardState): void {
 
   stage.onFrame((dt) => {
     const now = performance.now();
-    if (state.part !== shownPart) {
-      shownPart = state.part;
-      if (!reducedMotion) flipStart = now;
+    const wanted = objectFor(state.part);
+    if (reducedMotion) {
+      if (wanted !== shownKey) show(wanted);
+    } else {
+      // The board spins once; the object is swapped while it faces away.
+      if (wanted !== shownKey && now - flipStart >= FLIP_MS) flipStart = now;
+      const spin = Math.min(1, (now - flipStart) / FLIP_MS);
+      if (wanted !== shownKey && spin >= 0.5) show(wanted);
+      board.rotation.y = spin < 1 ? easeInOut(spin) * Math.PI * 2 : 0; // horizontal spin only
     }
-    const flip = Math.min(1, (now - flipStart) / FLIP_MS);
-    board.rotation.z = flip < 1 ? easeInOut(flip) * Math.PI * 2 : 0;
 
     const follow = reducedMotion ? 1 : 1 - Math.exp(-dt * DAMPING);
-    const framing = state.part === 'intro' || state.part === 'end';
-    const rigY = wide ? (framing ? -INTRO_DROP : 0) : 2.2;
-    rig.position.x = wide ? 3 : 0;
-    rig.position.y += (rigY - rig.position.y) * follow;
-    lean.rotation.x += (TILT_X + pointerY * LEAN - lean.rotation.x) * follow;
+    rig.position.set(wide ? 3 : 0, wide ? 0 : 2.2, 0); // fixed: the board never moves up or down
     lean.rotation.y += (TILT_Y + pointerX * LEAN - lean.rotation.y) * follow;
 
-    const part = state.part;
-    const paused = part === 'pause';
-    if (!paused && !reducedMotion) clock += dt;
-    const target = percentToLufs(state.target);
-    const ceiling = target + LIMIT_HEADROOM_DB;
-    const showCrack = part === 'limiter';
-    const levellingOn = !state.bypass && part !== 'bypass' && !paused;
+    if (!reducedMotion) clock += dt;
+    current?.update({ clock, follow, target: state.target, targetLufs: percentToLufs(state.target), bypass: state.bypass });
 
-    for (let row = 0; row < ROWS; row++) {
-      // Per-site: the back row is a site the visitor never turned on.
-      const rowOn = levellingOn && !(part === 'site' && row === 0);
-      for (let col = 0; col < cols; col++) {
-        const u = col * WAVE_STEP + clock * WAVE_SPEED + row * 3;
-        const crack = showCrack ? CRACK_HEIGHT * transient(u) : 0;
-        const input = ratioToLufs((envelope(u) * texture(u)) / TARGET + crack / TARGET, LUFS_AT_DEFAULT);
-        let output = input;
-        if (rowOn) {
-          // The leveller follows the scene's loudness, not single peaks; that is the limiter's job.
-          const measuredAt = part === 'compat' ? u - COMPAT_DELAY : u;
-          output = limit(input + gainDb(ratioToLufs(envelope(measuredAt) / TARGET, LUFS_AT_DEFAULT), target), ceiling);
-        }
-        const height = lufsToHeight(output);
-        helper.position.set(-BOARD_WIDTH / 2 + 0.4 + (col + 0.5) * pitch, surface + height / 2, (row === 0 ? -1 : 1) * ROW_Z);
-        helper.scale.set(1, height, 1);
-        helper.updateMatrix();
-        const index = row * cols + col;
-        bars.setMatrixAt(index, helper.matrix);
-        const w = colorWeights(10 ** ((output - target) / 20));
-        barColor.setRGB(
-          amber.r * w.amber + teal.r * w.teal + violet.r * w.violet,
-          amber.g * w.amber + teal.g * w.teal + violet.g * w.violet,
-          amber.b * w.amber + teal.b * w.teal + violet.b * w.violet,
-        );
-        if (!rowOn) barColor.lerp(grey, 0.35);
-        bars.setColorAt(index, barColor);
-      }
-    }
-    bars.instanceMatrix.needsUpdate = true;
-    if (bars.instanceColor) bars.instanceColor.needsUpdate = true;
-
-    const targetY = surface + lufsToHeight(target);
-    for (const line of targetLines) line.position.y = targetY;
-    targetMaterial.opacity = levellingOn ? 0.9 : 0.35;
-    for (const line of ceilingLines) line.position.y = surface + lufsToHeight(ceiling);
-    ceilingMaterial.opacity += ((showCrack ? 0.9 : 0) - ceilingMaterial.opacity) * follow;
-
-    const backdrop = backdrops.get(GROUP_OF[part] ?? 'calm');
+    const backdrop = backdrops.get(GROUP_OF[state.part] ?? 'calm');
     if (backdrop) sky.lerp(backdrop, follow * 0.5);
   });
 
