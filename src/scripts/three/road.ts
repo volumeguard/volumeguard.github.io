@@ -344,8 +344,11 @@ export function startRoad(canvas: HTMLCanvasElement): void {
   const look = new Vector3();
   let firstFrame = true;
 
+  // Driven by scroll, not by the frame loop: a paused loop could never un-pause itself.
+  stage.setCovered(story.covered);
+  onScroll(() => stage.setCovered(story.covered));
+
   stage.onFrame((dt, elapsed) => {
-    stage.setCovered(story.covered);
     const follow = firstFrame || reducedMotion ? 1 : 1 - Math.exp(-dt * DAMPING);
     p += (story.p - p) * follow;
     const orbS = ROAD_START + p * (ROAD_END - ROAD_START);

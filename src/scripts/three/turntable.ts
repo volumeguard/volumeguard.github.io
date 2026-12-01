@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   Color,
   CylinderGeometry,
   DirectionalLight,
@@ -11,7 +10,6 @@ import {
   MeshStandardMaterial,
   Object3D,
   SRGBColorSpace,
-  SphereGeometry,
   TorusGeometry,
   Vector3,
   type Fog,
@@ -21,6 +19,7 @@ import { finePointer, reducedMotion } from '../core/dom';
 import { TARGET, colorWeights, gainFor, smoothstep, softLimit, texture } from '../model/signal';
 import { sampleKeys } from '../model/story';
 import { COLORS, createOrb } from './orb';
+import { buildBlast, buildSong, buildWhisper } from './sets';
 import { createStage } from './stage';
 
 /** Shared with the page script: scroll position in chapters and each diorama's before/after blend. */
@@ -51,9 +50,9 @@ const LOUDNESS = { song: 1.3, blast: 1.5, whisper: 0.12 } as const;
 /** Per scroll position: [camera x, camera y, camera z, look y, table x, table x on small screens]. */
 const VIEW_KEYS: readonly (readonly [number, readonly number[]])[] = [
   [0, [0, 13, 21, 0, 4.6]],
-  [1, [0, 3.6, 10.5, 0.8, 3]],
-  [2, [0, 3.6, 10.5, 0.8, -3]],
-  [3, [0, 3.2, 10, 0.6, 3]],
+  [1, [0, 4.6, 14.5, 1, 2.3]],
+  [2, [0, 4.6, 14.5, 1, -2.3]],
+  [3, [0, 4.2, 14, 0.7, 2.3]],
   [4, [0, 13, 21, 0, 4.6]],
 ];
 
@@ -75,7 +74,12 @@ interface Diorama {
 }
 
 export function startTurntable(canvas: HTMLCanvasElement, state: TableState): void {
-  const stage = createStage(canvas, { fov: 38, smallFov: 52, background: '#2b2370', fog: { near: 18, far: 60 } });
+  const stage = createStage(canvas, {
+    fov: 38,
+    smallFov: 52,
+    background: '#2b2370',
+    fog: { near: 18, far: 60 },
+  });
   if (!stage) return;
   const { scene, camera, small } = stage;
   const sky = scene.background as Color;
@@ -86,7 +90,14 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
   sun.position.set(6, 12, 8);
   sun.castShadow = !small;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+  Object.assign(sun.shadow.camera, {
+    left: -9,
+    right: 9,
+    top: 9,
+    bottom: -9,
+    near: 1,
+    far: 40,
+  });
   scene.add(sun);
 
   const rig = new Group(); // moves sideways to leave room for the text
@@ -108,8 +119,16 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
 
   const helper = new Object3D();
   const barGeometry = new RoundedBoxGeometry(1, 1, 1, 2, 0.08);
-  const plateMaterial = new MeshStandardMaterial({ color: 0xf8f5ee, roughness: 0.6 });
-  const targetMaterial = new MeshBasicMaterial({ color: COLORS.teal, transparent: true, opacity: 0.55, depthWrite: false });
+  const plateMaterial = new MeshStandardMaterial({
+    color: 0xf8f5ee,
+    roughness: 0.6,
+  });
+  const targetMaterial = new MeshBasicMaterial({
+    color: COLORS.teal,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  });
 
   const makePlate = (index: number): Group => {
     const group = new Group();
@@ -134,29 +153,21 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
     return mesh;
   };
 
-  // ---------- The Song: two rings of bars and a pair of speakers ----------
+  /** Bars stand in an arc behind each set, like a backdrop: `spread` radians either side of straight back. */
+  const arc = (count: number, radius: number, spread: number, width: number) => (i: number, height: number, h: Object3D) => {
+    const angle = Math.PI + (i / (count - 1) - 0.5) * 2 * spread;
+    h.position.set(Math.sin(angle) * radius, 0.16 + height / 2, Math.cos(angle) * radius);
+    h.rotation.set(0, angle, 0);
+    h.scale.set(width, height, width);
+  };
+
+  // ---------- The Song: a palace dance number ----------
   const songGroup = makePlate(0);
-  const songOuter = 22;
-  const songCount = songOuter + 12;
-  const speakerMaterial = new MeshStandardMaterial({ color: 0x2a2440, roughness: 0.6 });
-  for (const side of [-1, 1]) {
-    const speaker = new Mesh(new RoundedBoxGeometry(0.8, 1.5, 0.7, 2, 0.08), speakerMaterial);
-    speaker.position.set(side * 1.7, 0.92, -1.5);
-    speaker.castShadow = !small;
-    songGroup.add(speaker);
-  }
+  const songCount = 18;
   const song: Diorama = {
     bars: barMesh(songCount, songGroup),
     count: songCount,
-    place: (i, height, h) => {
-      const outer = i < songOuter;
-      const n = outer ? songOuter : songCount - songOuter;
-      const angle = ((outer ? i : i - songOuter) / n) * Math.PI * 2;
-      const r = outer ? 2.2 : 1.2;
-      h.position.set(Math.cos(angle) * r, 0.16 + height / 2, Math.sin(angle) * r);
-      h.rotation.set(0, -angle, 0);
-      h.scale.set(0.22, height, 0.22);
-    },
+    place: arc(songCount, 2.45, 1.25, 0.22),
     amplitude: (i, time, blend) => {
       const raw = LOUDNESS.song * (0.55 + 0.45 * Math.abs(Math.sin(time * 4 + i * 0.7)));
       return raw * (1 + (gainFor(LOUDNESS.song) - 1) * blend);
@@ -164,33 +175,13 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
     ratio: (blend) => (LOUDNESS.song * (1 + (gainFor(LOUDNESS.song) - 1) * blend)) / TARGET,
   };
 
-  // ---------- The Blast: a block of spikes and a shockwave ----------
+  // ---------- The Blast: a street explosion ----------
   const blastGroup = makePlate(1);
-  const grid = 5;
-  const blastCount = grid * grid;
-  const shock = new Mesh(
-    new TorusGeometry(1, 0.05, 8, 64),
-    new MeshBasicMaterial({ color: COLORS.amber, transparent: true, opacity: 0, depthWrite: false }),
-  );
-  shock.rotation.x = Math.PI / 2;
-  shock.position.y = 0.3;
-  blastGroup.add(shock);
-  const flash = new Mesh(
-    new SphereGeometry(0.7, 20, 14),
-    new MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }),
-  );
-  flash.position.y = 2.6;
-  blastGroup.add(flash);
+  const blastCount = 16;
   const blast: Diorama = {
     bars: barMesh(blastCount, blastGroup),
     count: blastCount,
-    place: (i, height, h) => {
-      const x = (i % grid) - (grid - 1) / 2;
-      const z = Math.floor(i / grid) - (grid - 1) / 2;
-      h.position.set(x * 0.72, 0.16 + height / 2, z * 0.72);
-      h.rotation.set(0, 0, 0);
-      h.scale.set(0.5, height, 0.5);
-    },
+    place: arc(blastCount, 2.45, 1.2, 0.26),
     amplitude: (i, time, blend) => {
       const pulse = Math.max(0, 1 - ((time * 0.45) % 1) * 3); // the explosion's sharp peak
       const raw = LOUDNESS.blast * texture(i * 1.7 + time * 2) + pulse * 1.2;
@@ -200,33 +191,13 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
     ratio: (blend) => (LOUDNESS.blast * (1 + (gainFor(LOUDNESS.blast) - 1) * blend)) / TARGET,
   };
 
-  // ---------- The Whisper: a lamp-lit corner with low bars ----------
+  // ---------- The Whisper: survivors at a floating door at night ----------
   const whisperGroup = makePlate(2);
-  const wallMaterial = new MeshStandardMaterial({ color: 0xece4d6, roughness: 0.9 });
-  for (const [x, z, w, d] of [
-    [0, -1.9, 3.6, 0.15],
-    [-1.8, -0.4, 0.15, 3],
-  ] as const) {
-    const wall = new Mesh(new RoundedBoxGeometry(w, 1.8, d, 2, 0.04), wallMaterial);
-    wall.position.set(x, 1.06, z);
-    wall.castShadow = !small;
-    wall.receiveShadow = !small;
-    whisperGroup.add(wall);
-  }
-  const lampPost = new Mesh(new CylinderGeometry(0.04, 0.06, 1.6, 10), new MeshStandardMaterial({ color: 0x4a453d }));
-  lampPost.position.set(1.4, 0.96, -1.2);
-  const lampShade = new Mesh(new CylinderGeometry(0.2, 0.34, 0.34, 20, 1, true), new MeshStandardMaterial({ color: 0xffd28a, emissive: 0xffb45a, emissiveIntensity: 0.8 }));
-  lampShade.position.set(1.4, 1.84, -1.2);
-  whisperGroup.add(lampPost, lampShade);
   const whisperCount = 12;
   const whisper: Diorama = {
     bars: barMesh(whisperCount, whisperGroup),
     count: whisperCount,
-    place: (i, height, h) => {
-      h.position.set((i - (whisperCount - 1) / 2) * 0.3, 0.16 + height / 2, 0.6);
-      h.rotation.set(0, 0, 0);
-      h.scale.set(0.2, height, 0.2);
-    },
+    place: arc(whisperCount, 2.0, 0.95, 0.18),
     amplitude: (i, time, blend) => {
       const raw = LOUDNESS.whisper * texture(i * 0.9 + time * 1.5) * 1.4;
       return raw * (1 + (gainFor(LOUDNESS.whisper) - 1) * blend);
@@ -234,6 +205,7 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
     ratio: (blend) => (LOUDNESS.whisper * (1 + (gainFor(LOUDNESS.whisper) - 1) * blend)) / TARGET,
   };
 
+  const sets = [buildSong(songGroup, !small), buildBlast(blastGroup, !small), buildWhisper(whisperGroup, !small)] as const;
   const dioramas = [song, blast, whisper] as const;
   const amber = new Color(COLORS.amber);
   const teal = new Color(COLORS.teal);
@@ -289,7 +261,7 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
     rig.position.x = small ? 0 : side;
     camera.position.set(cx, cy, cz);
     const overview = smoothstep(1 - Math.min(w, 4 - w));
-    look.set(0, small ? lookY - 1.4 : lookY, (1 - overview) * TABLE_RADIUS * 0.6);
+    look.set(0, small ? lookY - 1.4 : lookY, (1 - overview) * TABLE_RADIUS * 0.8);
     camera.lookAt(look);
 
     dioramas.forEach((diorama, d) => {
@@ -311,11 +283,7 @@ export function startTurntable(canvas: HTMLCanvasElement, state: TableState): vo
       if (diorama.bars.instanceColor) diorama.bars.instanceColor.needsUpdate = true;
     });
 
-    const phase = (time * 0.45) % 1;
-    const rawBlast = 1 - (state.compare[1] ?? 1); // the blast flash only shows before levelling
-    shock.scale.setScalar(1 + phase * 3.5);
-    (shock.material as MeshBasicMaterial).opacity = (1 - phase) * 0.8 * rawBlast;
-    (flash.material as MeshBasicMaterial).opacity = Math.max(0, 1 - phase * 3) * 0.8 * rawBlast;
+    sets.forEach((set, d) => set.update(time, 1 - (state.compare[d] ?? 1)));
 
     sampleKeys(SKY_KEYS, w, skyValues);
     sky.setRGB(skyValues[0] ?? 0.2, skyValues[1] ?? 0.2, skyValues[2] ?? 0.4, SRGBColorSpace);

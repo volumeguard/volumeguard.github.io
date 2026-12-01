@@ -7,7 +7,7 @@ def card(name, cx=0.52, cy=0.36):
     w, h = 1000, 800
     x = int(min(max(im.width * cx - w / 2, 0), im.width - w)); y = int(min(max(im.height * cy - h / 2, 0), im.height - h))
     im.crop((x, y, x + w, y + h)).resize((720, 576), Image.LANCZOS).save(os.path.join(W, 'scenes', name + '.webp'), 'WEBP', quality=84, method=6)
-for n in ['song', 'blast', 'whisper', 'night', 'line']: card(n)
+for n in ['night', 'line']: card(n)  # song, blast and whisper are cinematic stills from stills.cjs
 poster = Image.open(os.path.join(S, 'scenes', 'road-poster.png')).convert('RGB')
 poster.save(os.path.join(W, 'scenes', 'road-poster.webp'), 'WEBP', quality=80, method=6)
 # Social card 1200x630

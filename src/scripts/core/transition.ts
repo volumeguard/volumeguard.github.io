@@ -30,12 +30,15 @@ function setRadius(r: number): void {
   ring.style.opacity = r < 4 ? '0' : '1';
 }
 
+const isDocs = (path: string): boolean => path === '/docs' || path.startsWith('/docs/');
+
 function isInternalNavigation(event: MouseEvent, anchor: HTMLAnchorElement): URL | null {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   if (anchor.target || anchor.hasAttribute('download') || anchor.dataset.noTransition !== undefined) return null;
   const url = new URL(anchor.href, location.href);
   if (url.origin !== location.origin) return null;
   if (url.pathname === location.pathname) return null; // in-page anchors scroll normally
+  if (isDocs(location.pathname) || isDocs(url.pathname)) return null; // docs navigate plainly, in and out
   if (/\.(pdf|zip|png|jpe?g|webp|svg|json|xml|txt)$/i.test(url.pathname)) return null;
   return url;
 }

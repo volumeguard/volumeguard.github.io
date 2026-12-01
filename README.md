@@ -52,7 +52,10 @@ Everything under `static/img` is generated from our own work:
 node scripts/assets/popup-shots.cjs <tmp>/popup
 python scripts/assets/pad-popups.py <tmp>/popup static/img/popup
 
-# Scene postcards, poster, social card and app icons, rendered from the home road (dev server running)
+# Cinematic postcards for The Song, The Blast and The Whisper (scripts/assets/stills.ts, straight to static/img/scenes)
+node scripts/assets/stills.cjs
+
+# Other postcards, poster, social card and app icons, rendered from the home road (dev server running)
 node scripts/assets/scene-shots.cjs <tmp>/scenes
 python scripts/assets/compose.py <tmp> static/img ../volumeguard_logo.png
 ```
