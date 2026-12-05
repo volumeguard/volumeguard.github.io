@@ -916,3 +916,25 @@ html:has(.home),
 .outro .soon {
   margin-top: 20px;
 }
+
+.outro-install {
+  max-width: 1100px;
+  margin: 12vh auto 0;
+}
+
+.outro-install h3 {
+  font-size: clamp(22px, 2.2vw, 32px);
+  letter-spacing: -0.03em;
+}
+
+.browsers {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.browsers .icon {
+  width: 22px;
+  height: 22px;
+  opacity: 0.75;
+}

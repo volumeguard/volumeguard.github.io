@@ -1,5 +1,6 @@
 // Home: scroll drives the story progress shared with the 3D road; the rest is page choreography.
 import '../../styles/home.css';
+import '../../styles/install.css';
 import { boot } from '../core/boot';
 import { $, $$, clamp, isWide, reducedMotion, root } from '../core/dom';
 import { onScroll } from '../core/smooth';

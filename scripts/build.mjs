@@ -24,7 +24,7 @@ export async function buildSite({ dev = false, outDir = join(ROOT, 'dist') } = {
 
   const assets = await bundle(dev);
   const partials = await loadPartials();
-  const docs = await loadDocs();
+  const docs = await loadDocs(partials);
   const pages = await loadPages();
 
   const render = (meta, content) => renderLayout({ meta, content, partials, assets, dev, docs });
@@ -221,7 +221,10 @@ function parseFrontMatter(raw, file) {
   return { data, body: raw.slice(match[0].length) };
 }
 
-async function loadDocs() {
+// A docs page writes this comment where the visual install steps (partials/install-steps.html) belong.
+const INSTALL_STEPS = '<!--install-steps-->';
+
+async function loadDocs(partials) {
   const dir = join(ROOT, 'content', 'docs');
   const docs = [];
   for (const file of await readdir(dir)) {
@@ -255,7 +258,7 @@ async function loadDocs() {
         },
       },
     });
-    const html = marked.parse(body);
+    const html = marked.parse(body).replace(INSTALL_STEPS, partials['install-steps']);
     docs.push({
       slug,
       path,
@@ -264,7 +267,9 @@ async function loadDocs() {
       title: data.title,
       html,
       toc,
-      text: body.replace(/[#*`>|_[\]()-]/g, ' ').replace(/\s+/g, ' ').trim(),
+      text: body
+        .replace(INSTALL_STEPS, partials['install-steps'].replace(/<[^>]+>/g, ' '))
+        .replace(/[#*`>|_[\]()-]/g, ' ').replace(/\s+/g, ' ').trim(),
       meta: {
         title: `${data.title} — Volume Guard docs`,
         description: data.description,

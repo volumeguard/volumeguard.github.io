@@ -1,5 +1,6 @@
 // Entry for documentation pages: offline search, scroll-spy, copy buttons, mobile sidebar.
 import '../../styles/docs.css';
+import '../../styles/install.css';
 import { boot } from '../core/boot';
 import { $, $$ } from '../core/dom';
 

@@ -20,7 +20,7 @@
   <section class="s s-hero" data-t="0" data-intro>
     <div class="hero-top">
       <span class="label">A browser extension by Nur Hasan Masum</span>
-      <span class="label">Chrome · Brave · Firefox · Edge · Open source</span>
+      <span class="label browsers"><span class="sr">Chrome, Brave, Firefox and Edge</span><svg class="icon" aria-hidden="true"><use href="/icons/sprite.svg#chrome" /></svg><svg class="icon" aria-hidden="true"><use href="/icons/sprite.svg#brave" /></svg><svg class="icon" aria-hidden="true"><use href="/icons/sprite.svg#firefox" /></svg><svg class="icon" aria-hidden="true"><use href="/icons/sprite.svg#edge" /></svg></span>
     </div>
     <h1 class="mega">
       <span class="l1" data-split>Set it once.</span>
@@ -227,7 +227,7 @@
       <div class="qa">
         <details>
           <summary>Is it free?</summary>
-          <p>Yes. Volume Guard is open source and has no ads, accounts or paid tiers.</p>
+          <p>Yes. Volume Guard is free and has no ads, accounts or paid tiers.</p>
         </details>
         <details>
           <summary>Which sites does it work on?</summary>
@@ -249,7 +249,7 @@
         </details>
         <details>
           <summary>Where can I get it?</summary>
-          <p>It is not in the Chrome Web Store yet. You can build it from the source code today; the docs walk you through it.</p>
+          <p>It is not in the Chrome Web Store yet. Download the zip, unzip it and load it into Chrome or Edge in a minute. There is nothing to build: <a href="#install">see the six steps</a>.</p>
         </details>
       </div>
     </div>
@@ -264,6 +264,10 @@
       </a>
       <a class="btn light" href="https://github.com/masumhasan/volcon" rel="noopener">View the source</a>
     </div>
-    <p class="label soon">Chrome &amp; Edge · Open source · Not in the Chrome Web Store yet</p>
+    <p class="label soon">Chrome &amp; Edge · Not in the Chrome Web Store yet</p>
+    <div class="outro-install" id="install">
+      <h3>Install it in six steps. No building needed.</h3>
+      {{> install-steps}}
+    </div>
   </section>
 </main>

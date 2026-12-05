@@ -1,41 +1,26 @@
 ---
 title: Getting started
-description: Build Volume Guard from source, load it in Chrome or Edge, and set your level.
+description: Download the zip, load it in Chrome or Edge in six steps, and set your level.
 order: 2
 group: Start here
 ---
 
 # Getting started
 
-Volume Guard is not in the Chrome Web Store yet, so for now you build it from the source code and load it into your browser yourself. It takes about five minutes and you only do it once.
+Volume Guard is not in the Chrome Web Store yet, so you add it to your browser from a zip file. There is nothing to build or install first, and it takes about a minute. You only do it once.
 
 ## What you need
 
 - Chrome or Microsoft Edge, version 114 or newer.
-- [Node.js](https://nodejs.org/) 22 or newer.
-- [Git](https://git-scm.com/), or the ability to download a ZIP from GitHub.
+- The [volumeguard.zip](https://volumeguard.github.io/releases/volumeguard.zip) file.
 
-## 1. Get the code and build it
+## 1. Install it
 
-```bash
-git clone https://github.com/masumhasan/volcon.git
-cd volcon
-npm install
-npm run build
-```
+<!--install-steps-->
 
-The build writes the finished extension into a folder called `dist/`.
+> Keep the unzipped `volumeguard` folder where it is. The browser loads the extension from that folder, so if you move or delete it, the extension stops working.
 
-> On Windows, run these commands from PowerShell or a standard terminal.
-
-## 2. Load it into your browser
-
-1. Open `chrome://extensions` (in Edge: `edge://extensions`).
-2. Turn on **Developer mode**.
-3. Choose **Load unpacked** and select the `dist/` folder.
-4. Pin the Volume Guard icon to the toolbar so it is easy to reach.
-
-## 3. Set your level
+## 2. Set your level
 
 1. Open a page with a video and press play.
 2. Click the Volume Guard icon. The popup opens.
@@ -45,7 +30,7 @@ The build writes the finished extension into a folder called `dist/`.
 
 The status line tells you what is happening right now: **On target**, **Taming a loud scene**, **Lifting a quiet scene** or **Waiting for sound**. The two meters show the sound coming in and the balanced sound going out.
 
-## 4. Keep it on for a site
+## 3. Keep it on for a site
 
 By default Volume Guard runs on the tab where you opened the popup. To have it start by itself every time you visit a site, turn on **Always on for this site** in the popup. Your browser asks for permission for that one site only. You can remove it again in the settings page.
 
@@ -66,10 +51,6 @@ Some streaming sites protect their video so that no extension can adjust it dire
 
 ## Updating
 
-Pull the latest code, build again and press the reload button on the Volume Guard card in `chrome://extensions`:
-
-```bash
-git pull
-npm install
-npm run build
-```
+1. [Download the latest zip](https://volumeguard.github.io/releases/volumeguard.zip) and unzip it.
+2. Copy its contents over your existing `volumeguard` folder, replacing the old files.
+3. Open `chrome://extensions` (Edge: `edge://extensions`) and press the reload button on the Volume Guard card.

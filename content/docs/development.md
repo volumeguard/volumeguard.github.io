@@ -7,7 +7,7 @@ group: Project
 
 # Development
 
-Volume Guard is open source and written in TypeScript with no runtime dependencies. This page is for people who want to read the code, change it or help test it.
+Volume Guard is written in TypeScript with no runtime dependencies. This page is for people who want to read the code, change it or help test it. If you only want to use Volume Guard, you do not need any of this: see [Getting started](/docs/getting-started).
 
 ## Commands
 

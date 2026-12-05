@@ -1,0 +1,147 @@
+/* Visual install steps (partials/install-steps.html), shared by the home page and the docs. */
+.install {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+  margin: 36px 0 28px !important;
+  padding: 0 !important;
+  list-style: none;
+  counter-reset: none;
+  text-align: left;
+}
+
+.install > li {
+  position: relative;
+  margin: 0 !important;
+  padding: 16px 16px 20px !important;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.install > li::before {
+  content: none;
+}
+
+.install svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+
+.install .n {
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font: 600 12px/1 var(--mono);
+}
+
+.install h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.install p {
+  margin: 0 !important;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.install code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+.install-dl {
+  display: inline-block;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.3;
+  background: var(--accent);
+  color: #fff !important;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.install-dl:hover,
+.install-dl:focus-visible {
+  background: var(--accent-2);
+}
+
+/* Illustration parts */
+.install svg text {
+  font: 600 7px/1 var(--mono);
+  fill: var(--ink-2);
+}
+
+.install .a-card {
+  fill: var(--card);
+  stroke: var(--ink-3);
+  stroke-width: 1.2;
+}
+
+.install .a-line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.2;
+}
+
+.install .a-arrow {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.install .a-acc,
+.install .a-on,
+.install .a-btn {
+  fill: var(--accent);
+}
+
+.install .a-btn + text {
+  fill: #fff;
+}
+
+.install .a-pill,
+.install .a-faint {
+  fill: var(--paper-2);
+}
+
+.install .a-knob {
+  fill: #fff;
+}
+
+.install .a-cursor {
+  fill: var(--ink);
+  stroke: var(--card);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.install .a-pick {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.install .a-folder {
+  fill: var(--accent);
+}

@@ -11,7 +11,7 @@ Volume Guard is a browser extension that keeps movies and series at the volume y
 
 Everything happens inside your browser. There is no account, no analytics and no network traffic. The audio is measured in memory and never recorded.
 
-> **Status.** Version 1.3.2 works in Chrome and Edge but is not in the Chrome Web Store yet. You can build it from the source code today: see [Getting started](/docs/getting-started).
+> **Status.** Version 1.3.2 works in Chrome and Edge but is not in the Chrome Web Store yet. You can add it to your browser from a zip file in about a minute, with nothing to build: see [Getting started](/docs/getting-started).
 
 ## Who it is for
 
@@ -31,7 +31,7 @@ Everything happens inside your browser. There is no account, no analytics and no
 
 ## Where to go next
 
-- [Getting started](/docs/getting-started): build it, load it, set your level.
+- [Getting started](/docs/getting-started): download it, load it, set your level.
 - [How it works](/docs/how-it-works): the idea in plain words, then the technical detail.
 - [Presets and settings](/docs/presets-and-settings): Night, Normal, Cinema and every option.
 - [Compatibility mode](/docs/compatibility-mode): for copy-protected streams (experimental).
