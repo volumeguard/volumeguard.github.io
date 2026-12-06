@@ -70,11 +70,20 @@
           ]
         },
         {
-          "source": "**/*.@(png|webp|jpg|svg|webmanifest)",
+          "source": "**/*.@(png|webp|jpg|webmanifest)",
           "headers": [
             {
               "key": "Cache-Control",
               "value": "public, max-age=86400"
+            }
+          ]
+        },
+        {
+          "source": "**/*.svg",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=0, must-revalidate"
             }
           ]
         },
@@ -159,11 +168,20 @@
           ]
         },
         {
-          "source": "**/*.@(png|webp|jpg|svg|webmanifest)",
+          "source": "**/*.@(png|webp|jpg|webmanifest)",
           "headers": [
             {
               "key": "Cache-Control",
               "value": "public, max-age=86400"
+            }
+          ]
+        },
+        {
+          "source": "**/*.svg",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=0, must-revalidate"
             }
           ]
         },
