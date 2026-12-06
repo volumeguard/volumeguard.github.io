@@ -1,6 +1,8 @@
 # Usage: python scripts/assets/compose.py <shots dir with scenes/> <static/img> <logo.png>
 import sys, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import utils.transport
+import utils.session
 S, W, LOGO = sys.argv[1], sys.argv[2], sys.argv[3]
 def card(name, cx=0.52, cy=0.36):
     im = Image.open(os.path.join(S, 'scenes', name + '.png')).convert('RGB')
